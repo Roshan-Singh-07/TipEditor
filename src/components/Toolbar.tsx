@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { memo, useCallback, useEffect, useState } from "react";
 import { useEditorContext } from "../context/EditorContext";
 import { Button } from "./ui/button";
 import type { Level } from "@tiptap/extension-heading";
@@ -35,51 +35,76 @@ import {
 } from "./ui/dropdown-menu";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { Editor } from "@tiptap/react";
 
-const Toolbar = () => {
-  const { editor } = useEditorContext();
-  if (!editor) return null;
+// Reusable class for all toolbar buttons (consistent look)
+const baseBtn =
+  "w-9 h-9 flex items-center justify-center rounded-xl transition-colors duration-200 " +
+  "bg-secondary text-foreground hover:bg-accent/70 focus-visible:outline-none " +
+  "focus-visible:ring-1 focus-visible:ring-ring";
 
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!editor) return;
-    const rerender = () => setTick((t) => t + 1);
-    editor.on("selectionUpdate", rerender);
-    editor.on("transaction", rerender);
-    editor.on("update", rerender);
-    return () => {
-      editor.off("selectionUpdate", rerender);
-      editor.off("transaction", rerender);
-      editor.off("update", rerender);
-    };
-  }, [editor]);
-
-  const renderButton = (
-    Icon: React.ElementType,
-    command: () => void,
-    isActive: boolean,
-    label: string
-  ) => (
+// ✅ Single toolbar button (memoized)
+const ToolbarButton = memo(
+  ({
+    Icon,
+    command,
+    isActive,
+    label,
+  }: {
+    Icon: React.ElementType;
+    command: () => void;
+    isActive: boolean;
+    label: string;
+  }) => (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
           onClick={command}
-          className="w-9 h-9 flex items-center justify-center rounded-xl transition-colors duration-200 bg-gray-800 hover:bg-gray-700"
           size="sm"
+          aria-pressed={isActive}
+          className={`${baseBtn} ${
+            isActive ? "text-blue-600 dark:text-blue-400" : ""
+          }`}
         >
-          <Icon
-            size={16}
-            className={isActive ? "text-blue-500" : "text-white"}
-          />
+          <Icon size={16} />
         </Button>
       </TooltipTrigger>
-      <TooltipContent
-        side="top"
-        className="bg-gray-900 text-white text-xs px-2 py-1 rounded shadow-md"
-      >
+      <TooltipContent className="bg-popover text-popover-foreground border border-border text-xs px-2 py-1 rounded shadow-md">
         {label}
       </TooltipContent>
     </Tooltip>
+  )
+);
+
+ToolbarButton.displayName = "ToolbarButton";
+
+// ✅ Toolbar container (memoized)
+const Toolbar = memo(() => {
+  const { editor } = useEditorContext();
+  const [, setRenderTrigger] = useState(0);
+
+  // 👇 subscribe to editor transactions to force re-render on state changes
+  useEffect(() => {
+    if (!editor) return;
+
+    const handler = () => {
+      setRenderTrigger((x) => x + 1); // force re-render
+    };
+
+    editor.on("transaction", handler);
+    return () => {
+      editor.off("transaction", handler);
+    };
+  }, [editor]);
+
+  if (!editor) return null;
+
+  const runCommand = useCallback(
+    (cb: (editor: Editor) => void) => () => {
+      if (!editor) return;
+      cb(editor);
+    },
+    [editor]
   );
 
   const isAnyHeadingActive = editor.isActive("heading");
@@ -90,55 +115,60 @@ const Toolbar = () => {
 
   return (
     <div
-      className="flex justify-center flex-wrap items-center gap-2 text-white p-3"
-      style={{
-        backgroundColor: "#0c0c0eff",
-        borderBottom: "2px solid #0f0f2cff",
-        position: "relative",
-        zIndex: 10,
-      }}
+      className="
+        flex justify-center flex-wrap items-center gap-2
+        p-3 bg-card text-card-foreground border-b border-border
+        relative z-10
+      "
     >
-      <div className="flex gap-2 border-r px-3">
-        {renderButton(
-          Undo,
-          () => editor.chain().focus().undo().run(),
-          false,
-          "Undo"
-        )}
-        {renderButton(
-          Redo,
-          () => editor.chain().focus().redo().run(),
-          false,
-          "Redo"
-        )}
+      {/* Undo / Redo */}
+      <div className="flex gap-2 border-r border-border px-3">
+        <ToolbarButton
+          Icon={Undo}
+          command={runCommand((e) => e.chain().focus().undo().run())}
+          isActive={false}
+          label="Undo"
+        />
+        <ToolbarButton
+          Icon={Redo}
+          command={runCommand((e) => e.chain().focus().redo().run())}
+          isActive={false}
+          label="Redo"
+        />
       </div>
 
-      <div className="flex gap-2 border-r px-3 items-center">
+      {/* Headings + Lists */}
+      <div className="flex gap-2 border-r border-border px-3 items-center">
+        {/* Headings Dropdown */}
         <Tooltip>
           <TooltipTrigger asChild>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button className="w-9 h-9 flex items-center justify-center rounded-xl transition-colors duration-200 bg-gray-800 hover:bg-gray-700">
-                  <Heading
-                    size={18}
-                    className={
-                      isAnyHeadingActive ? "text-blue-500" : "text-white"
-                    }
-                  />
+                <Button
+                  className={`${baseBtn} ${
+                    isAnyHeadingActive ? "text-blue-600 dark:text-blue-400" : ""
+                  }`}
+                  size="sm"
+                >
+                  <Heading size={18} />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="bg-gray-900 text-white">
+              <DropdownMenuContent className="bg-popover text-popover-foreground border border-border">
                 {([1, 2, 3, 4, 5] as Level[]).map((level) => {
                   const active = editor.isActive("heading", { level });
                   return (
                     <DropdownMenuItem
                       key={level}
-                      onClick={() =>
-                        editor.chain().focus().toggleHeading({ level }).run()
-                      }
+                      onClick={runCommand((e) =>
+                        e.chain().focus().toggleHeading({ level }).run()
+                      )}
                       className="cursor-pointer"
                     >
-                      <span className={active ? "text-blue-500" : "text-white"}>
+                      <span
+                        className={
+                          active ? "text-blue-600 dark:text-blue-400" : ""
+                        }
+                      >
                         H{level}
                       </span>
                     </DropdownMenuItem>
@@ -147,45 +177,45 @@ const Toolbar = () => {
               </DropdownMenuContent>
             </DropdownMenu>
           </TooltipTrigger>
-          <TooltipContent
-            side="top"
-            className="bg-gray-900 text-white text-xs px-2 py-1 rounded shadow-md"
-          >
+          <TooltipContent className="bg-popover text-popover-foreground border border-border text-xs px-2 py-1 rounded shadow-md">
             Headings
           </TooltipContent>
         </Tooltip>
 
+        {/* Lists Dropdown */}
         <Tooltip>
           <TooltipTrigger asChild>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button className="w-9 h-9 flex items-center justify-center rounded-xl transition-colors duration-200 bg-gray-800 hover:bg-gray-700">
-                  <List
-                    size={18}
-                    className={isAnyListActive ? "text-blue-500" : "text-white"}
-                  />
+                <Button
+                  className={`${baseBtn} ${
+                    isAnyListActive ? "text-blue-600 dark:text-blue-400" : ""
+                  }`}
+                  size="sm"
+                >
+                  <List size={18} />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="bg-gray-900 text-white">
+              <DropdownMenuContent className="bg-popover text-popover-foreground border border-border">
                 <DropdownMenuItem
-                  onClick={() =>
-                    editor.chain().focus().toggleBulletList().run()
-                  }
+                  onClick={runCommand((e) =>
+                    e.chain().focus().toggleBulletList().run()
+                  )}
                   className="cursor-pointer"
                 >
                   <List
                     size={16}
                     className={`mr-2 ${
                       editor.isActive("bulletList")
-                        ? "text-blue-500"
-                        : "text-white"
+                        ? "text-blue-600 dark:text-blue-400"
+                        : ""
                     }`}
                   />
                   <span
                     className={
                       editor.isActive("bulletList")
-                        ? "text-blue-500"
-                        : "text-white"
+                        ? "text-blue-600 dark:text-blue-400"
+                        : ""
                     }
                   >
                     Bullet List
@@ -193,24 +223,24 @@ const Toolbar = () => {
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
-                  onClick={() =>
-                    editor.chain().focus().toggleOrderedList().run()
-                  }
+                  onClick={runCommand((e) =>
+                    e.chain().focus().toggleOrderedList().run()
+                  )}
                   className="cursor-pointer"
                 >
                   <ListOrdered
                     size={16}
                     className={`mr-2 ${
                       editor.isActive("orderedList")
-                        ? "text-blue-500"
-                        : "text-white"
+                        ? "text-blue-600 dark:text-blue-400"
+                        : ""
                     }`}
                   />
                   <span
                     className={
                       editor.isActive("orderedList")
-                        ? "text-blue-500"
-                        : "text-white"
+                        ? "text-blue-600 dark:text-blue-400"
+                        : ""
                     }
                   >
                     Ordered List
@@ -218,22 +248,24 @@ const Toolbar = () => {
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
-                  onClick={() => editor.chain().focus().toggleTaskList().run()}
+                  onClick={runCommand((e) =>
+                    e.chain().focus().toggleTaskList().run()
+                  )}
                   className="cursor-pointer"
                 >
                   <ListTodo
                     size={16}
                     className={`mr-2 ${
                       editor.isActive("taskList")
-                        ? "text-blue-500"
-                        : "text-white"
+                        ? "text-blue-600 dark:text-blue-400"
+                        : ""
                     }`}
                   />
                   <span
                     className={
                       editor.isActive("taskList")
-                        ? "text-blue-500"
-                        : "text-white"
+                        ? "text-blue-600 dark:text-blue-400"
+                        : ""
                     }
                   >
                     Task List
@@ -242,113 +274,128 @@ const Toolbar = () => {
               </DropdownMenuContent>
             </DropdownMenu>
           </TooltipTrigger>
-          <TooltipContent
-            side="top"
-            className="bg-gray-900 text-white text-xs px-2 py-1 rounded shadow-md"
-          >
+          <TooltipContent className="bg-popover text-popover-foreground border border-border text-xs px-2 py-1 rounded shadow-md">
             Lists
           </TooltipContent>
         </Tooltip>
 
-        {renderButton(
-          Quote,
-          () => editor.chain().focus().toggleBlockquote().run(),
-          editor.isActive("blockquote"),
-          "Blockquote"
-        )}
-        {renderButton(
-          Code2,
-          () => editor.chain().focus().toggleCodeBlock().run(),
-          editor.isActive("codeBlock"),
-          "Code Block"
-        )}
+        <ToolbarButton
+          Icon={Quote}
+          command={runCommand((e) =>
+            e.chain().focus().toggleBlockquote().run()
+          )}
+          isActive={editor.isActive("blockquote")}
+          label="Blockquote"
+        />
+        <ToolbarButton
+          Icon={Code2}
+          command={runCommand((e) => e.chain().focus().toggleCodeBlock().run())}
+          isActive={editor.isActive("codeBlock")}
+          label="Code Block"
+        />
       </div>
 
-      <div className="flex gap-2 border-r px-3">
-        {renderButton(
-          Bold,
-          () => editor.chain().focus().toggleBold().run(),
-          editor.isActive("bold"),
-          "Bold"
-        )}
-        {renderButton(
-          Italic,
-          () => editor.chain().focus().toggleItalic().run(),
-          editor.isActive("italic"),
-          "Italic"
-        )}
-        {renderButton(
-          Strikethrough,
-          () => editor.chain().focus().toggleStrike().run(),
-          editor.isActive("strike"),
-          "Strikethrough"
-        )}
-        {renderButton(
-          Code,
-          () => editor.chain().focus().toggleCode().run(),
-          editor.isActive("code"),
-          "Inline Code"
-        )}
-        {renderButton(
-          Underline,
-          () => editor.chain().focus().toggleUnderline().run(),
-          editor.isActive("underline"),
-          "Underline"
-        )}
-        {renderButton(
-          Highlighter,
-          () => editor.chain().focus().toggleHighlight().run(),
-          editor.isActive("highlight"),
-          "Highlight"
-        )}
+      {/* Inline formatting */}
+      <div className="flex gap-2 border-r border-border px-3">
+        <ToolbarButton
+          Icon={Bold}
+          command={runCommand((e) => e.chain().focus().toggleBold().run())}
+          isActive={editor.isActive("bold")}
+          label="Bold"
+        />
+        <ToolbarButton
+          Icon={Italic}
+          command={runCommand((e) => e.chain().focus().toggleItalic().run())}
+          isActive={editor.isActive("italic")}
+          label="Italic"
+        />
+        <ToolbarButton
+          Icon={Strikethrough}
+          command={runCommand((e) => e.chain().focus().toggleStrike().run())}
+          isActive={editor.isActive("strike")}
+          label="Strikethrough"
+        />
+        <ToolbarButton
+          Icon={Code}
+          command={runCommand((e) => e.chain().focus().toggleCode().run())}
+          isActive={editor.isActive("code")}
+          label="Inline Code"
+        />
+        <ToolbarButton
+          Icon={Underline}
+          command={runCommand((e) => e.chain().focus().toggleUnderline().run())}
+          isActive={editor.isActive("underline")}
+          label="Underline"
+        />
+        <ToolbarButton
+          Icon={Highlighter}
+          command={runCommand((e) => e.chain().focus().toggleHighlight().run())}
+          isActive={editor.isActive("highlight")}
+          label="Highlight"
+        />
         <LinkPopover editor={editor} />
       </div>
 
-      <div className="flex gap-2 border-r px-3">
-        {renderButton(
-          Superscript,
-          () => editor.chain().focus().toggleSuperscript().run(),
-          editor.isActive("superscript"),
-          "Superscript"
-        )}
-        {renderButton(
-          Subscript,
-          () => editor.chain().focus().toggleSubscript().run(),
-          editor.isActive("subscript"),
-          "Subscript"
-        )}
+      {/* Sub/Superscript */}
+      <div className="flex gap-2 border-r border-border px-3">
+        <ToolbarButton
+          Icon={Superscript}
+          command={runCommand((e) =>
+            e.chain().focus().toggleSuperscript().run()
+          )}
+          isActive={editor.isActive("superscript")}
+          label="Superscript"
+        />
+        <ToolbarButton
+          Icon={Subscript}
+          command={runCommand((e) => e.chain().focus().toggleSubscript().run())}
+          isActive={editor.isActive("subscript")}
+          label="Subscript"
+        />
       </div>
 
-      <div className="flex gap-2 border-r px-3">
-        {renderButton(
-          AlignLeft,
-          () => editor.chain().focus().setTextAlign("left").run(),
-          editor.isActive({ textAlign: "left" }),
-          "Align Left"
-        )}
-        {renderButton(
-          AlignCenter,
-          () => editor.chain().focus().setTextAlign("center").run(),
-          editor.isActive({ textAlign: "center" }),
-          "Align Center"
-        )}
-        {renderButton(
-          AlignRight,
-          () => editor.chain().focus().setTextAlign("right").run(),
-          editor.isActive({ textAlign: "right" }),
-          "Align Right"
-        )}
-        {renderButton(
-          AlignJustify,
-          () => editor.chain().focus().setTextAlign("justify").run(),
-          editor.isActive({ textAlign: "justify" }),
-          "Align Justify"
-        )}
+      {/* Alignments */}
+      <div className="flex gap-2 border-r border-border px-3">
+        <ToolbarButton
+          Icon={AlignLeft}
+          command={runCommand((e) =>
+            e.chain().focus().setTextAlign("left").run()
+          )}
+          isActive={editor.isActive({ textAlign: "left" })}
+          label="Align Left"
+        />
+        <ToolbarButton
+          Icon={AlignCenter}
+          command={runCommand((e) =>
+            e.chain().focus().setTextAlign("center").run()
+          )}
+          isActive={editor.isActive({ textAlign: "center" })}
+          label="Align Center"
+        />
+        <ToolbarButton
+          Icon={AlignRight}
+          command={runCommand((e) =>
+            e.chain().focus().setTextAlign("right").run()
+          )}
+          isActive={editor.isActive({ textAlign: "right" })}
+          label="Align Right"
+        />
+        <ToolbarButton
+          Icon={AlignJustify}
+          command={runCommand((e) =>
+            e.chain().focus().setTextAlign("justify").run()
+          )}
+          isActive={editor.isActive({ textAlign: "justify" })}
+          label="Align Justify"
+        />
       </div>
 
+      {/* Images */}
       <ImagePopover editor={editor} />
     </div>
   );
-};
+});
+
+Toolbar.displayName = "Toolbar";
 
 export default Toolbar;

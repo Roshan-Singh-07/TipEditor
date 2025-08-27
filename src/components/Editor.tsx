@@ -10,17 +10,20 @@ const Editor = () => {
   return (
     <div className="min-h-[100] overflow-auto p-8">
       <div
-        className="min-h-[80] text-white w-full max-w-3xl p-8 rounded-lg shadow-lg mx-auto"
+        className="
+          min-h-[80] 
+          w-full max-w-3xl p-8 rounded-lg shadow-lg mx-auto
+          bg-card text-card-foreground border
+          dark:bg-card dark:text-card-foreground
+        "
         style={{
-          backgroundColor: "#0c0c0eff",
-          border: "1px solid #0f0f2cff",
           position: "relative",
           zIndex: 10,
         }}
       >
         <EditorContent
           editor={editor}
-          className="min-h-[85vh] focus:outline-none focus:outline-non"
+          className="min-h-[85vh] focus:outline-none"
           style={{ paddingBottom: "4rem" }}
         />
         <SpellTooltip editor={editor} />

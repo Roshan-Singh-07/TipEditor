@@ -9,6 +9,11 @@ type LinkPopoverProps = {
   editor: any;
 };
 
+const baseBtn =
+  "w-9 h-9 flex items-center justify-center rounded-xl transition-colors duration-200 " +
+  "bg-secondary text-foreground hover:bg-accent/70 focus-visible:outline-none " +
+  "focus-visible:ring-1 focus-visible:ring-ring";
+
 export function LinkPopover({ editor }: LinkPopoverProps) {
   const [url, setUrl] = useState("");
 
@@ -30,19 +35,19 @@ export function LinkPopover({ editor }: LinkPopoverProps) {
     }
   };
 
+  const isActive = editor.isActive("link");
+
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Popover>
           <PopoverTrigger asChild>
             <Button
-              className={`w-9 h-9 flex items-center justify-center rounded-xl transition-colors duration-200 ${
-                editor.isActive("link")
-                  ? "bg-blue-600"
-                  : "bg-gray-800 hover:bg-gray-700"
-              }`}
               size="sm"
               onClick={open}
+              className={`${baseBtn} ${
+                isActive ? "text-blue-600 dark:text-blue-400" : ""
+              }`}
             >
               <LinkIcon size={16} />
             </Button>
@@ -50,13 +55,13 @@ export function LinkPopover({ editor }: LinkPopoverProps) {
           <PopoverContent
             align="start"
             side="bottom"
-            className="w-72 p-4 bg-gray-700 text-white rounded-xl shadow-md flex flex-col gap-2 z-[999]"
+            className="w-72 p-4 bg-popover text-popover-foreground border border-border rounded-xl shadow-md flex flex-col gap-2 z-[999]"
           >
             <Input
               type="url"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              placeholder="Enter URL"
+              placeholder="https://example.com"
             />
             <div className="flex justify-end gap-2">
               <Button
@@ -73,10 +78,7 @@ export function LinkPopover({ editor }: LinkPopoverProps) {
           </PopoverContent>
         </Popover>
       </TooltipTrigger>
-      <TooltipContent
-        side="top"
-        className="bg-gray-900 text-white text-xs px-2 py-1 rounded shadow-md"
-      >
+      <TooltipContent className="bg-popover text-popover-foreground border border-border text-xs px-2 py-1 rounded shadow-md">
         Insert Link
       </TooltipContent>
     </Tooltip>
