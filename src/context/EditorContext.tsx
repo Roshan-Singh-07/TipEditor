@@ -1,4 +1,3 @@
-// src/context/EditorContext.tsx
 import { useEditor, Editor as TiptapEditor } from "@tiptap/react";
 import React, {
   createContext,
@@ -31,7 +30,6 @@ export const useEditorContext = () => useContext(EditorContext);
 export const EditorProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
-  // warm up dictionary (optional)
   useEffect(() => {
     loadSpell().catch(() => {});
   }, []);
@@ -65,7 +63,7 @@ export const EditorProvider: React.FC<{ children: ReactNode }> = ({
     content: "",
     editorProps: {
       attributes: {
-        spellcheck: "false", // let our highlighter show, disable native squiggles
+        spellcheck: "false",
         autocorrect: "off",
         autocapitalize: "sentences",
         class: "ProseMirror",

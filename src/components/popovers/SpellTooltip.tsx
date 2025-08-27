@@ -1,4 +1,3 @@
-// src/components/popovers/SpellTooltip.tsx
 import React, { useEffect, useState } from "react";
 import { Editor } from "@tiptap/react";
 import { createPortal } from "react-dom";

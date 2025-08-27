@@ -1,4 +1,3 @@
-// src/extensions/SpellChecker.ts
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
@@ -14,11 +13,9 @@ export const Spellcheck = Extension.create({
     let spell: any = null;
     let ready = false;
 
-    // warm up dictionary (non-blocking)
     loadSpell().then((s) => {
       spell = s;
       ready = true;
-      // kick a re-render to compute decorations
       if (this.editor?.view) {
         this.editor.view.dispatch(
           this.editor.view.state.tr.setMeta("spellcheck:ready", true)

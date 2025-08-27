@@ -37,13 +37,11 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { Editor } from "@tiptap/react";
 
-// Reusable class for all toolbar buttons (consistent look)
 const baseBtn =
   "w-9 h-9 flex items-center justify-center rounded-xl transition-colors duration-200 " +
   "bg-secondary text-foreground hover:bg-accent/70 focus-visible:outline-none " +
   "focus-visible:ring-1 focus-visible:ring-ring";
 
-// ✅ Single toolbar button (memoized)
 const ToolbarButton = memo(
   ({
     Icon,
@@ -78,17 +76,15 @@ const ToolbarButton = memo(
 
 ToolbarButton.displayName = "ToolbarButton";
 
-// ✅ Toolbar container (memoized)
 const Toolbar = memo(() => {
   const { editor } = useEditorContext();
   const [, setRenderTrigger] = useState(0);
 
-  // 👇 subscribe to editor transactions to force re-render on state changes
   useEffect(() => {
     if (!editor) return;
 
     const handler = () => {
-      setRenderTrigger((x) => x + 1); // force re-render
+      setRenderTrigger((x) => x + 1);
     };
 
     editor.on("transaction", handler);
